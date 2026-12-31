@@ -127,16 +127,18 @@ export default function HomePage() {
     setLoading(true);
     setError('');
     try {
-      const [packageData, categoryData, reviewData] = await Promise.all([
-        api<{ items: CateringPackage[] }>('/packages/featured'),
+      const packageResult = await api<{ items: CateringPackage[] }>('/packages/featured');
+      setFeatured(packageResult.items || []);
+
+      const [categoryResult, reviewResult] = await Promise.allSettled([
         api<{ items: Category[] }>('/categories'),
         api<{
           items: { id: string; customerName: string; packageName: string; rating: number; comment: string }[];
         }>('/reviews/featured'),
       ]);
-      setFeatured(packageData.items || []);
-      setCategories(categoryData.items || []);
-      setReviews(reviewData.items || []);
+
+      setCategories(categoryResult.status === 'fulfilled' ? categoryResult.value.items || [] : []);
+      setReviews(reviewResult.status === 'fulfilled' ? reviewResult.value.items || [] : []);
     } catch (err) {
       setFeatured([]);
       setCategories([]);
