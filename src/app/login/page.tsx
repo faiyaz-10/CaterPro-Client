@@ -1,0 +1,204 @@
+'use client';
+
+import Link from 'next/link';
+import { useEffect, useState } from 'react';
+import type { FormEvent } from 'react';
+import { useRouter } from 'next/navigation';
+import { motion } from 'motion/react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { toast } from 'sonner';
+import { authClient } from '@/lib/auth-client';
+import { api } from '@/lib/api';
+import type { User } from '@/types';
+
+function GoogleIcon() {
+  return (
+    <svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true">
+      <path fill="#4285F4" d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z" />
+      <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.105-2.96l-3.88-3.05c-1.09.73-2.49 1.16-4.225 1.16-3.25 0-6-2.19-6.98-5.14H1.01v3.14C3.025 21.15 7.21 24 12 24Z" />
+      <path fill="#FBBC05" d="M5.02 14.01a7.2 7.2 0 0 1 0-4.02V6.85H1.01a11.98 11.98 0 0 0 0 10.3l4.01-3.14Z" />
+      <path fill="#EA4335" d="M12 4.85c1.8 0 3.41.62 4.68 1.84l3.51-3.51C18.07 1.19 15.3 0 12 0 7.21 0 3.025 2.85 1.01 6.85l4.01 3.14C6 7.04 8.75 4.85 12 4.85Z" />
+    </svg>
+  );
+}
+
+export default function LoginPage() {
+  const router = useRouter();
+  const [redirectTo, setRedirectTo] = useState<string | null>(null);
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const next = params.get('next');
+    setRedirectTo(next && next.startsWith('/') && !next.startsWith('//') ? next : null);
+    const authError = params.get('error');
+    if (authError) {
+      const description = params.get('error_description');
+      toast.error(description || `Sign-in could not be completed (${authError.replace(/_/g, ' ')}).`);
+      window.history.replaceState({}, '', next ? `/login?next=${encodeURIComponent(next)}` : '/login');
+    }
+  }, []);
+  const { data: session, isPending } = authClient.useSession();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [googleLoading, setGoogleLoading] = useState(false);
+
+  useEffect(() => {
+    if (!isPending && session?.user) {
+      router.replace(redirectTo || `/dashboard/${(session.user as unknown as User).role || 'customer'}`);
+    }
+  }, [isPending, session, router, redirectTo]);
+
+  async function signIn(e: FormEvent) {
+    e.preventDefault();
+    setLoading(true);
+    try {
+      const result = await authClient.signIn.email({ email, password });
+      if (result.error) throw new Error(result.error.message || 'Invalid email or password.');
+      const profile = await api<{ user: User }>('/users/me', { auth: true });
+      toast.success('Welcome back.');
+      router.push(redirectTo || `/dashboard/${profile.user.role}`);
+      router.refresh();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Could not sign in.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function google() {
+    if (googleLoading) return;
+    setGoogleLoading(true);
+    try {
+      const origin = window.location.origin;
+      const safeNext = redirectTo || '/auth/redirect';
+      const result = await authClient.signIn.social({
+        provider: 'google',
+        callbackURL: `${origin}${safeNext}`,
+        errorCallbackURL: `${origin}/login`,
+      });
+      if (result.error) throw new Error(result.error.message || 'Google sign-in is unavailable.');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Google sign-in is unavailable.');
+      setGoogleLoading(false);
+    }
+  }
+
+  return (
+    <div className="porcelain-dots flex min-h-[calc(100vh-84px)] items-center bg-porcelain py-10">
+      <div className="container-shell grid max-w-[1100px] items-stretch gap-6 lg:grid-cols-[0.95fr_1.05fr]">
+        {/* Left Auth Form Card */}
+        <motion.div
+          initial={{ opacity: 0, y: 14 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.35 }}
+          className="panel flex flex-col justify-center p-7 sm:p-10"
+        >
+          <Link
+            href="/"
+            className="inline-flex w-fit items-center gap-1.5 text-xs font-bold text-sage transition hover:text-emeraldbrand"
+          >
+            <ArrowLeft size={13} /> Back home
+          </Link>
+
+          <p className="eyebrow mt-7">WELCOME BACK</p>
+          <h1 className="display-title mt-2 text-4xl text-charcoal">
+            Sign <span className="editorial-accent text-emeraldbrand">in.</span>
+          </h1>
+          <p className="mt-2 text-xs text-sage">
+            Continue to your CaterPro workspace and live events.
+          </p>
+
+          <form onSubmit={signIn} className="mt-7 space-y-4">
+            <div>
+              <label className="label">Email address</label>
+              <input
+                className="field"
+                type="email"
+                required
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="you@domain.com"
+              />
+            </div>
+            <div>
+              <label className="label">Password</label>
+              <div className="relative">
+                <input
+                  className="field pr-11"
+                  type={showPassword ? 'text' : 'password'}
+                  required
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Your password"
+                />
+                <button
+                  type="button"
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                  onClick={() => setShowPassword(!showPassword)}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-sage hover:text-charcoal"
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+            <button disabled={loading} className="btn-primary mt-1 w-full disabled:opacity-50">
+              {loading ? 'Signing in…' : 'Sign in'} <ArrowRight size={14} />
+            </button>
+          </form>
+
+          <div className="my-5 flex items-center gap-3">
+            <span className="h-px flex-1 bg-wire" />
+            <span className="font-mono text-[10px] font-bold uppercase text-sage">or</span>
+            <span className="h-px flex-1 bg-wire" />
+          </div>
+
+          <button type="button" disabled={googleLoading || loading} onClick={google} className="btn-secondary w-full disabled:opacity-60">
+            <GoogleIcon /> {googleLoading ? 'Redirecting to Google…' : 'Continue with Google'}
+          </button>
+
+          <p className="mt-6 text-center text-xs text-sage">
+            New to CaterPro?{' '}
+            <Link href="/register" className="font-bold text-emeraldbrand hover:underline">
+              Create account
+            </Link>
+          </p>
+        </motion.div>
+
+        {/* Right Immersive Editorial Image Card */}
+        <motion.div
+          initial={{ opacity: 0, scale: 0.98 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 0.45, delay: 0.06 }}
+          className="relative hidden overflow-hidden rounded-[28px] border border-wire bg-nocturne text-white shadow-soft lg:block"
+        >
+          <img
+            src="https://images.unsplash.com/photo-1555244162-803834f70033?w=1200"
+            alt="Catering table setup"
+            className="h-full w-full object-cover opacity-55"
+          />
+          <div className="absolute inset-0 bg-gradient-to-t from-nocturne via-nocturne/40 to-transparent" />
+          <div className="absolute inset-x-8 bottom-8">
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-emeraldbrand px-3 py-1 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
+              <ShieldCheck size={12} /> Protected Hosting
+            </span>
+            <h2 className="display-title mt-4 text-4xl text-white">
+              Every plate, schedule & payout —{' '}
+              <span className="editorial-accent text-apricot">synced.</span>
+            </h2>
+            <div className="mt-5 flex flex-wrap gap-4 text-xs font-semibold text-emerald-100/85">
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 size={14} className="text-emerald-300" /> Fixed menu rates
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <CheckCircle2 size={14} className="text-emerald-300" /> Live milestones
+              </span>
+            </div>
+          </div>
+        </motion.div>
+      </div>
+    </div>
+  );
+}

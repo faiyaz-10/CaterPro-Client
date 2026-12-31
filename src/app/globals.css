@@ -1,0 +1,321 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+  --bg-ivory: #F8F6F1;
+  --bg-surface: #FFFFFF;
+  --brand-forest: #143328;
+  --brand-terracotta: #B85D3B;
+  --brand-sage: #E9EFEA;
+  --ink-charcoal: #1C211E;
+  --border-warm: #DFDDD5;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  background: var(--bg-ivory);
+  color: var(--ink-charcoal);
+  margin: 0;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  overflow-x: hidden;
+}
+
+::selection {
+  background: #143328;
+  color: #F8F6F1;
+}
+
+button,
+input,
+textarea,
+select {
+  font: inherit;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.container-shell {
+  width: min(1240px, calc(100% - 44px));
+  margin-inline: auto;
+}
+
+.eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  text-transform: uppercase;
+  letter-spacing: 0.18em;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #B85D3B;
+}
+
+.display-title {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  letter-spacing: -0.025em;
+  font-weight: 600;
+  line-height: 0.98;
+}
+
+.editorial-italic {
+  font-family: 'Cormorant Garamond', 'Instrument Serif', Georgia, serif;
+  font-style: italic;
+  font-weight: 500;
+}
+
+.btn-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: #143328;
+  color: #F8F6F1;
+  font-size: 13px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border: 1px solid #143328;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.22s ease;
+  cursor: pointer;
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: #1E4638;
+  border-color: #1E4638;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px -10px rgba(20, 51, 40, 0.45);
+}
+
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0) scale(0.985);
+}
+
+.btn-copper {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: #B85D3B;
+  color: #FFFFFF;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid #B85D3B;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease, box-shadow 0.22s ease;
+  cursor: pointer;
+}
+
+.btn-copper:hover:not(:disabled) {
+  background: #9E4B2D;
+  border-color: #9E4B2D;
+  transform: translateY(-1px);
+  box-shadow: 0 10px 24px -10px rgba(184, 93, 59, 0.45);
+}
+
+.btn-secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 20px;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #1C211E;
+  font-size: 13px;
+  font-weight: 600;
+  border: 1px solid #CFCBC1;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, background-color 0.2s ease;
+  cursor: pointer;
+}
+
+.btn-secondary:hover:not(:disabled) {
+  border-color: #143328;
+  background: #E9EFEA;
+  transform: translateY(-1px);
+}
+
+.btn-light {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 0 22px;
+  border-radius: 999px;
+  background: #F8F6F1;
+  color: #143328;
+  font-size: 13px;
+  font-weight: 700;
+  border: 1px solid #F8F6F1;
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background-color 0.2s ease;
+  cursor: pointer;
+}
+
+.btn-light:hover:not(:disabled) {
+  background: #FFFFFF;
+  transform: translateY(-1px);
+}
+
+.field {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  color: #1C211E;
+  background: #FFFFFF;
+  border: 1px solid #D5D2C9;
+  border-radius: 12px;
+  font-size: 13.5px;
+  outline: none;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease;
+}
+
+.field:hover:not(:disabled) {
+  border-color: #9FA8A2;
+}
+
+.field:focus {
+  border-color: #143328;
+  box-shadow: 0 0 0 3px rgba(20, 51, 40, 0.12);
+}
+
+.field:focus-visible,
+button:focus-visible,
+a:focus-visible {
+  outline: 2px solid #B85D3B;
+  outline-offset: 2px;
+}
+
+.field::placeholder {
+  color: #888E89;
+}
+
+.label {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #363E39;
+}
+
+.panel {
+  border: 1px solid #DFDDD5;
+  border-radius: 20px;
+  background: #FFFFFF;
+  box-shadow: 0 1px 3px rgba(28, 33, 30, 0.03), 0 10px 28px -16px rgba(20, 51, 40, 0.08);
+}
+
+.section-space {
+  padding-block: 88px;
+}
+
+.ticket-divider {
+  border-top: 1px dashed #D3D0C7;
+}
+
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border-radius: 999px;
+  padding: 4px 10px;
+  text-transform: capitalize;
+  font-size: 11px;
+  font-weight: 700;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.status-pending {
+  background: #FBF1E1;
+  color: #8F5512;
+  border-color: #EFD5AB;
+}
+
+.status-confirmed,
+.status-paid,
+.status-published {
+  background: #E6F0EB;
+  color: #1B523B;
+  border-color: #BCD6C8;
+}
+
+.status-preparation,
+.status-in_progress,
+.status-in_review {
+  background: #E8EEF5;
+  color: #264A73;
+  border-color: #C4D4E6;
+}
+
+.status-completed,
+.status-resolved {
+  background: #DCEAE2;
+  color: #143328;
+  border-color: #AFCABB;
+}
+
+.status-rejected,
+.status-cancelled,
+.status-failed,
+.status-open {
+  background: #FAEAE8;
+  color: #9A2F24;
+  border-color: #EAC2BC;
+}
+
+.status-refunded,
+.status-draft {
+  background: #EEECE6;
+  color: #4A524D;
+  border-color: #D7D4CB;
+}
+
+.editorial-grid {
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.045) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.045) 1px, transparent 1px);
+  background-size: 56px 56px;
+}
+
+.sage-dots {
+  background-image: radial-gradient(rgba(20, 51, 40, 0.09) 1px, transparent 1px);
+  background-size: 22px 22px;
+}
+
+@media (max-width: 640px) {
+  .container-shell {
+    width: min(100% - 28px, 1240px);
+  }
+  .section-space {
+    padding-block: 60px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+}
