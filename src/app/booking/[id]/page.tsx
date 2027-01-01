@@ -41,20 +41,37 @@ export default function BookingPage() {
   const [guestCount, setGuestCount] = useState('');
   const [specialInstructions, setSpecialInstructions] = useState('');
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
   const [submitting, setSubmitting] = useState(false);
+  const [imgFailed, setImgFailed] = useState(false);
   const minDate = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
 
   useEffect(() => {
+    let active = true;
     const queryGuests = new URLSearchParams(window.location.search).get('guests');
+    setLoading(true);
+    setLoadError('');
+    setItem(null);
+    setImgFailed(false);
     api<{ item: CateringPackage }>(`/packages/${params.id}`)
       .then((res) => {
+        if (!active) return;
         setItem(res.item);
         if (queryGuests && Number(queryGuests) >= (res.item?.minGuests || 1)) {
           setGuestCount(queryGuests);
         }
       })
-      .catch((error) => toast.error(error.message))
-      .finally(() => setLoading(false));
+      .catch((error) => {
+        if (!active) return;
+        setLoadError(error.message);
+        toast.error(error.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [params.id]);
 
   const estimated = item ? item.pricePerPerson * Number(guestCount || 0) : 0;
@@ -114,11 +131,17 @@ export default function BookingPage() {
 
   if (!item) {
     return (
-      <div className="container-shell py-24 text-center">
-        <h1 className="display-title text-3xl">Package unavailable</h1>
-        <Link href="/packages" className="btn-primary mt-6">
-          Back to packages
-        </Link>
+      <div className="container-shell grid min-h-[68vh] place-items-center py-16 text-center">
+        <div className="panel max-w-md p-9">
+          <p className="eyebrow">UNAVAILABLE</p>
+          <h1 className="display-title mt-2 text-3xl text-charcoal">Package unavailable</h1>
+          <p className="mt-2.5 text-xs leading-6 text-sage">
+            {loadError || 'This catering package cannot be booked right now.'}
+          </p>
+          <Link href="/packages" className="btn-primary mt-6">
+            Back to packages
+          </Link>
+        </div>
       </div>
     );
   }
@@ -169,7 +192,7 @@ export default function BookingPage() {
             <div className="panel p-6 sm:p-7">
               <p className="eyebrow">STEP 01 · OCCASION</p>
               <h1 className="display-title mt-1.5 text-3xl text-charcoal sm:text-4xl">
-                Reserve your <span className="editorial-accent text-emeraldbrand">date.</span>
+                Reserve your <span className="editorial-italic text-terracotta">date.</span>
               </h1>
               <div className="mt-5 flex flex-wrap gap-2">
                 {EVENT_TYPES.map((type) => (
@@ -193,13 +216,14 @@ export default function BookingPage() {
               <p className="eyebrow">STEP 02 · DATE & HEADCOUNT</p>
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 <div>
-                  <label className="label">Event date</label>
+                  <label htmlFor="booking-event-date" className="label">Event date</label>
                   <div className="relative">
                     <CalendarDays
                       size={15}
                       className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sage"
                     />
                     <input
+                      id="booking-event-date"
                       className="field !pl-10"
                       type="date"
                       min={minDate}
@@ -210,13 +234,14 @@ export default function BookingPage() {
                   </div>
                 </div>
                 <div>
-                  <label className="label">Number of guests</label>
+                  <label htmlFor="booking-guest-count" className="label">Number of guests</label>
                   <div className="relative">
                     <Users
                       size={15}
                       className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sage"
                     />
                     <input
+                      id="booking-guest-count"
                       className="field !pl-10 font-mono tabular-nums"
                       type="number"
                       min={item.minGuests}
@@ -232,16 +257,17 @@ export default function BookingPage() {
             </div>
 
             <div className="panel p-6 sm:p-7">
-              <p className="eyebrow">STEP 03 · VENUE & NOTES</p>
+              <p className="eyebrow">STEP 03 · VENUE &amp; NOTES</p>
               <div className="mt-4 space-y-4">
                 <div>
-                  <label className="label">Event location / venue address</label>
+                  <label htmlFor="booking-location" className="label">Event location / venue address</label>
                   <div className="relative">
                     <MapPin
                       size={15}
                       className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sage"
                     />
                     <input
+                      id="booking-location"
                       className="field !pl-10"
                       required
                       minLength={5}
@@ -253,8 +279,9 @@ export default function BookingPage() {
                   </div>
                 </div>
                 <div>
-                  <label className="label">Special instructions (optional)</label>
+                  <label htmlFor="booking-notes" className="label">Special instructions (optional)</label>
                   <textarea
+                    id="booking-notes"
                     className="field min-h-[110px] resize-y"
                     maxLength={1200}
                     value={specialInstructions}
@@ -282,8 +309,9 @@ export default function BookingPage() {
             <div className="panel sticky top-24 overflow-hidden">
               <div className="relative h-44 bg-nocturne">
                 <img
-                  src={item.image}
+                  src={imgFailed || !item.image ? 'https://images.unsplash.com/photo-1555244162-803834f70033?w=900' : item.image}
                   alt={item.name}
+                  onError={() => setImgFailed(true)}
                   className="h-full w-full object-cover opacity-85"
                 />
                 <div className="absolute inset-0 bg-gradient-to-t from-nocturne/90 via-nocturne/20 to-transparent" />

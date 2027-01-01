@@ -10,14 +10,19 @@ export default function NotFound() {
         </span>
         <p className="eyebrow mt-5">404 · NOT FOUND</p>
         <h1 className="display-title mt-2 text-4xl text-charcoal">
-          This table <span className="editorial-accent text-emeraldbrand">isn’t set.</span>
+          This table <span className="editorial-italic text-terracotta">isn’t set.</span>
         </h1>
         <p className="mt-2.5 text-xs leading-6 text-sage">
           The page you’re looking for may have moved or no longer exists.
         </p>
-        <Link href="/" className="btn-primary mt-6">
-          <ArrowLeft size={14} /> Return home
-        </Link>
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+          <Link href="/" className="btn-primary">
+            <ArrowLeft size={14} /> Return home
+          </Link>
+          <Link href="/packages" className="btn-secondary">
+            Browse services
+          </Link>
+        </div>
       </div>
     </div>
   );

@@ -30,6 +30,7 @@ import { toast } from 'sonner';
 import { authClient } from '@/lib/auth-client';
 import { api, formatBDT } from '@/lib/api';
 import { BrandLogo } from '@/components/ui/brand-logo';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusBadge } from '@/components/ui/status-badge';
 import {
   BookingDetail,
@@ -114,11 +115,15 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
     refundedAmount: 0,
   });
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [bookingStatusFilter, setBookingStatusFilter] = useState('');
   const [paymentStatusFilter, setPaymentStatusFilter] = useState('');
   const [managerFilter, setManagerFilter] = useState('');
+  const [debouncedManagerFilter, setDebouncedManagerFilter] = useState('');
   const [eventDateFilter, setEventDateFilter] = useState('');
   const [saving, setSaving] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
+  const [deletePackageId, setDeletePackageId] = useState<string | null>(null);
   const [editorOpen, setEditorOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [draft, setDraft] = useState<PackageDraft>(emptyDraft());
@@ -138,6 +143,29 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
   );
 
   useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.image]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 250);
+    return () => clearTimeout(timer);
+  }, [search]);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedManagerFilter(managerFilter), 250);
+    return () => clearTimeout(timer);
+  }, [managerFilter]);
+
+  useEffect(() => {
+    if (!sidebarOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setSidebarOpen(false);
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [sidebarOpen]);
+
+  useEffect(() => {
     if (isPending) return;
     if (!session?.user) {
       router.replace(`/login?next=${encodeURIComponent(pathname)}`);
@@ -148,8 +176,10 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
       router.replace('/unauthorized');
       return;
     }
+    let active = true;
     api<{ user: User }>('/users/me', { auth: true })
       .then(({ user: fresh }) => {
+        if (!active) return;
         if (fresh.role !== role) {
           router.replace('/unauthorized');
           return;
@@ -165,7 +195,14 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
           businessImage: fresh.businessImage || '',
         });
       })
-      .catch(() => router.replace('/login'));
+      .catch(() => {
+        if (!active) return;
+        toast.error('Your session expired or could not be verified. Please sign in again.');
+        router.replace(`/login?next=${encodeURIComponent(pathname)}`);
+      });
+    return () => {
+      active = false;
+    };
   }, [isPending, session, role, router, pathname]);
 
   const loadPage = useCallback(async () => {
@@ -202,13 +239,13 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
           setRows(res.items || []);
         } else if (role === 'manager') {
           const res = await api<{ items: Row[] }>(
-            `/packages/mine${search ? `?search=${encodeURIComponent(search)}` : ''}`,
+            `/packages/mine${debouncedSearch ? `?search=${encodeURIComponent(debouncedSearch)}` : ''}`,
             { auth: true }
           );
           setRows(res.items || []);
         } else {
           const res = await api<{ items: Row[] }>(
-            `/packages/all${search ? `?search=${encodeURIComponent(search)}` : ''}`,
+            `/packages/all${debouncedSearch ? `?search=${encodeURIComponent(debouncedSearch)}` : ''}`,
             { auth: true }
           );
           setRows(res.items || []);
@@ -217,7 +254,7 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
           const c = await api<{ items: Category[] }>('/categories', { auth: true });
           setCategories(c.items || []);
         }
-      } else if (section === 'bookings' || section === 'events') {
+      } else if ((section === 'bookings' && !detailId) || section === 'events') {
         const endpoint =
           role === 'customer'
             ? '/bookings/mine'
@@ -226,10 +263,10 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
               : '/bookings/all';
         const bookingQuery = new URLSearchParams();
         if (role === 'admin') {
-          if (search) bookingQuery.set('search', search);
+          if (debouncedSearch) bookingQuery.set('search', debouncedSearch);
           if (bookingStatusFilter) bookingQuery.set('status', bookingStatusFilter);
           if (paymentStatusFilter) bookingQuery.set('paymentStatus', paymentStatusFilter);
-          if (managerFilter) bookingQuery.set('manager', managerFilter);
+          if (debouncedManagerFilter) bookingQuery.set('manager', debouncedManagerFilter);
           if (eventDateFilter) bookingQuery.set('eventDate', eventDateFilter);
         }
         const res = await api<{ items: Row[] }>(
@@ -243,6 +280,9 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
               ['confirmed', 'preparation', 'in_progress', 'completed'].includes(str(row.status))
           )
         );
+      } else if (section === 'bookings' && detailId) {
+        const res = await api<{ item: Row }>(`/bookings/${detailId}`, { auth: true });
+        setDetail(res.item);
       } else if (section === 'payments' || section === 'transactions') {
         const endpoint = role === 'admin' ? '/payments/all' : '/payments/mine';
         const res = await api<{
@@ -273,7 +313,7 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
       } else if (section === 'managers' || section === 'customers') {
         const targetRole = section === 'managers' ? 'manager' : 'customer';
         const res = await api<{ items: Row[] }>(
-          `/users/admin?role=${targetRole}${search ? `&search=${encodeURIComponent(search)}` : ''}`,
+          `/users/admin?role=${targetRole}${debouncedSearch ? `&search=${encodeURIComponent(debouncedSearch)}` : ''}`,
           { auth: true }
         );
         setRows(res.items || []);
@@ -287,10 +327,6 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
         const res = await api<{ user: User }>('/users/me', { auth: true });
         setUser(res.user);
       }
-      if (detailId && section === 'bookings') {
-        const res = await api<{ item: Row }>(`/bookings/${detailId}`, { auth: true });
-        setDetail(res.item);
-      }
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Could not load this dashboard.');
     } finally {
@@ -301,10 +337,10 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
     role,
     section,
     detailId,
-    search,
+    debouncedSearch,
     bookingStatusFilter,
     paymentStatusFilter,
-    managerFilter,
+    debouncedManagerFilter,
     eventDateFilter,
   ]);
 
@@ -496,10 +532,11 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
               {dashboardName}
             </span>
             <div className="mt-3 flex items-center gap-2.5 rounded-xl border border-neutralwarm bg-ivory p-2.5">
-              {user.image ? (
+              {user.image && !avatarFailed ? (
                 <img
                   src={user.image}
                   alt={user.name}
+                  onError={() => setAvatarFailed(true)}
                   className="h-9 w-9 rounded-full object-cover"
                 />
               ) : (
@@ -550,8 +587,14 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
             <button
               type="button"
               onClick={async () => {
-                await authClient.signOut();
-                router.replace('/');
+                try {
+                  await authClient.signOut();
+                  toast.success('You have been signed out.');
+                  router.replace('/');
+                  router.refresh();
+                } catch {
+                  toast.error('Could not sign out. Please try again.');
+                }
               }}
               className="flex w-full items-center gap-2.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-danger transition hover:bg-danger-soft"
             >
@@ -611,7 +654,7 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
           </div>
 
           <div className="pb-6">
-            {role !== 'admin' && <NotificationFeed key={pathname} role={role} />}
+            {role !== 'admin' && <NotificationFeed key={user.id} role={role} />}
 
             {!section ? (
               <Overview
@@ -666,6 +709,10 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
                               <img
                                 src={str(row.image)}
                                 alt={str(row.name)}
+                                onError={(event) => {
+                                  event.currentTarget.src =
+                                    'https://images.unsplash.com/photo-1555244162-803834f70033?w=700';
+                                }}
                                 className="h-full w-full object-cover"
                               />
                               <div className="absolute right-3 top-3">
@@ -703,15 +750,8 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
                                       Edit
                                     </button>
                                     <button
-                                      onClick={() => {
-                                        if (
-                                          window.confirm(
-                                            'Delete or archive this package? Historical bookings will remain safe.'
-                                          )
-                                        ) {
-                                          void runAction(`/packages/${str(row.id)}`, 'DELETE');
-                                        }
-                                      }}
+                                      type="button"
+                                      onClick={() => setDeletePackageId(str(row.id))}
                                       className="grid h-[36px] w-9 place-items-center rounded-full border border-wire text-danger hover:bg-danger-soft"
                                       aria-label="Delete package"
                                     >
@@ -739,15 +779,8 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
                                       {row.status === 'published' ? 'Hide' : 'Publish'}
                                     </button>
                                     <button
-                                      onClick={() => {
-                                        if (
-                                          window.confirm(
-                                            'Remove or archive this package? Booking history will remain intact.'
-                                          )
-                                        ) {
-                                          void runAction(`/packages/${str(row.id)}`, 'DELETE');
-                                        }
-                                      }}
+                                      type="button"
+                                      onClick={() => setDeletePackageId(str(row.id))}
                                       className="grid h-[36px] w-9 place-items-center rounded-full border border-wire text-danger hover:bg-danger-soft"
                                       aria-label="Delete package"
                                     >
@@ -893,6 +926,20 @@ export function DashboardClient({ role: roleParam, slug = [] }: { role: string; 
           onSubmit={savePackage}
         />
       )}
+
+      <ConfirmDialog
+        open={Boolean(deletePackageId)}
+        title="Delete or archive package?"
+        message="Packages with existing booking history will be archived safely. Packages without bookings will be permanently removed."
+        confirmLabel="Confirm"
+        busy={saving}
+        onCancel={() => setDeletePackageId(null)}
+        onConfirm={() => {
+          if (!deletePackageId) return;
+          const id = deletePackageId;
+          void runAction(`/packages/${id}`, 'DELETE').then(() => setDeletePackageId(null));
+        }}
+      />
     </div>
   );
 }

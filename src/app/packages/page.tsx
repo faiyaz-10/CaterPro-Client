@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
@@ -28,11 +28,7 @@ export default function PackagesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
-
-  const filters = useMemo(
-    () => ({ search, category, minPrice, maxPrice, sort }),
-    [search, category, minPrice, maxPrice, sort]
-  );
+  const [retryKey, setRetryKey] = useState(0);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -46,6 +42,16 @@ export default function PackagesPage() {
   }, []);
 
   useEffect(() => {
+    if (!mobileFilterOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') setMobileFilterOpen(false);
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [mobileFilterOpen]);
+
+  useEffect(() => {
+    let active = true;
     const timer = setTimeout(() => {
       setLoading(true);
       setError('');
@@ -58,19 +64,26 @@ export default function PackagesPage() {
         `/packages?${query.toString()}`
       )
         .then((res) => {
+          if (!active) return;
           setItems(res.items);
           setTotal(res.pagination.total);
           setPages(Math.max(1, res.pagination.pages));
         })
         .catch((err) => {
+          if (!active) return;
           setItems([]);
           setTotal(0);
           setError(err.message);
         })
-        .finally(() => setLoading(false));
+        .finally(() => {
+          if (active) setLoading(false);
+        });
     }, 220);
-    return () => clearTimeout(timer);
-  }, [filters, page, search, category, minPrice, maxPrice, sort]);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [page, search, category, minPrice, maxPrice, sort, retryKey]);
 
   function clearFilters() {
     setSearch('');
@@ -86,13 +99,14 @@ export default function PackagesPage() {
   const FilterControls = (
     <div className="space-y-5">
       <div>
-        <label className="label">Search menus</label>
+        <label htmlFor="pkg-filter-search" className="label">Search menus</label>
         <div className="relative">
           <Search
             size={14}
             className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-sage"
           />
           <input
+            id="pkg-filter-search"
             value={search}
             onChange={(e) => {
               setPage(1);
@@ -144,9 +158,11 @@ export default function PackagesPage() {
       </div>
 
       <div>
-        <label className="label">Rate per person (BDT)</label>
+        <label htmlFor="pkg-filter-min" className="label">Rate per person (BDT)</label>
         <div className="grid grid-cols-2 gap-2">
           <input
+            id="pkg-filter-min"
+            aria-label="Minimum price per person"
             type="number"
             min="0"
             value={minPrice}
@@ -158,6 +174,8 @@ export default function PackagesPage() {
             className="field !min-h-[40px] font-mono !text-xs"
           />
           <input
+            id="pkg-filter-max"
+            aria-label="Maximum price per person"
             type="number"
             min="0"
             value={maxPrice}
@@ -172,8 +190,9 @@ export default function PackagesPage() {
       </div>
 
       <div>
-        <label className="label">Sort order</label>
+        <label htmlFor="pkg-filter-sort" className="label">Sort order</label>
         <select
+          id="pkg-filter-sort"
           aria-label="Sort packages"
           value={sort}
           onChange={(e) => {
@@ -209,7 +228,7 @@ export default function PackagesPage() {
             <p className="eyebrow">CATERING CATALOGUE</p>
             <h1 className="display-title mt-2 text-4xl text-charcoal md:text-5xl">
               Curated menus for{' '}
-              <span className="editorial-accent text-emeraldbrand">every</span> occasion.
+              <span className="editorial-italic text-terracotta">every</span> occasion.
             </h1>
           </div>
           <div className="flex items-center gap-2.5">
@@ -219,6 +238,7 @@ export default function PackagesPage() {
             </span>
             <button
               type="button"
+              aria-expanded={mobileFilterOpen}
               onClick={() => setMobileFilterOpen((p) => !p)}
               className="btn-secondary !min-h-[38px] !px-4 !text-xs lg:hidden"
             >
@@ -274,7 +294,7 @@ export default function PackagesPage() {
                   Could not load menus
                 </h2>
                 <p className="mt-1.5 text-xs text-sage">{error}</p>
-                <button onClick={() => setPage(1)} className="btn-primary mt-5">
+                <button type="button" onClick={() => setRetryKey((k) => k + 1)} className="btn-primary mt-5">
                   Try again
                 </button>
               </div>

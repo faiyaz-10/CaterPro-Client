@@ -30,14 +30,14 @@ export default function AboutPage() {
     <div className="bg-porcelain pt-6">
       <section className="px-3 sm:px-5">
         <div className="relative mx-auto max-w-[1280px] overflow-hidden rounded-[32px] bg-nocturne px-7 py-16 text-white sm:px-12 md:py-24">
-          <div aria-hidden="true" className="nocturne-grid absolute inset-0 opacity-50" />
+          <div aria-hidden="true" className="editorial-grid absolute inset-0 opacity-50" />
           <div className="relative max-w-[780px]">
             <p className="font-mono text-[10px] font-bold uppercase tracking-[0.2em] text-apricot">
               OUR STORY
             </p>
             <h1 className="display-title mt-4 text-5xl text-white md:text-7xl">
               Good food brings people together. We made planning{' '}
-              <span className="editorial-accent text-apricot">effortless.</span>
+              <span className="editorial-italic text-apricot">effortless.</span>
             </h1>
             <p className="mt-5 max-w-[540px] text-sm leading-7 text-emerald-100/75 sm:text-base">
               CaterPro connects hosts and vetted culinary partners through fixed-price packages, real-time milestones, and protected post-event settlement.
@@ -61,7 +61,7 @@ export default function AboutPage() {
             <p className="eyebrow">WHY WE BUILT IT</p>
             <h2 className="display-title mt-2 text-4xl text-charcoal md:text-5xl">
               Less coordinating. More{' '}
-              <span className="editorial-accent text-emeraldbrand">celebrating.</span>
+              <span className="editorial-italic text-terracotta">celebrating.</span>
             </h2>
             <p className="mt-4 text-sm leading-7 text-sage">
               Arranging catering for a wedding, summit, or family dinner shouldn’t mean juggling phone calls, shifting PDF quotes, or unclear prep timelines.

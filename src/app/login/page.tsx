@@ -42,25 +42,34 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [formError, setFormError] = useState('');
 
   useEffect(() => {
     if (!isPending && session?.user) {
-      router.replace(redirectTo || `/dashboard/${(session.user as unknown as User).role || 'customer'}`);
+      const role = (session.user as unknown as User).role;
+      const safeRole = ['customer', 'manager', 'admin'].includes(role) ? role : 'customer';
+      router.replace(redirectTo || `/dashboard/${safeRole}`);
     }
   }, [isPending, session, router, redirectTo]);
 
   async function signIn(e: FormEvent) {
     e.preventDefault();
+    setFormError('');
     setLoading(true);
     try {
-      const result = await authClient.signIn.email({ email, password });
+      const result = await authClient.signIn.email({ email: email.trim(), password });
       if (result.error) throw new Error(result.error.message || 'Invalid email or password.');
       const profile = await api<{ user: User }>('/users/me', { auth: true });
+      const safeRole = ['customer', 'manager', 'admin'].includes(profile.user.role)
+        ? profile.user.role
+        : 'customer';
       toast.success('Welcome back.');
-      router.push(redirectTo || `/dashboard/${profile.user.role}`);
+      router.push(redirectTo || `/dashboard/${safeRole}`);
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Could not sign in.');
+      const message = error instanceof Error ? error.message : 'Could not sign in.';
+      setFormError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -68,6 +77,7 @@ export default function LoginPage() {
 
   async function google() {
     if (googleLoading) return;
+    setFormError('');
     setGoogleLoading(true);
     try {
       const origin = window.location.origin;
@@ -79,13 +89,15 @@ export default function LoginPage() {
       });
       if (result.error) throw new Error(result.error.message || 'Google sign-in is unavailable.');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Google sign-in is unavailable.');
+      const message = error instanceof Error ? error.message : 'Google sign-in is unavailable.';
+      setFormError(message);
+      toast.error(message);
       setGoogleLoading(false);
     }
   }
 
   return (
-    <div className="porcelain-dots flex min-h-[calc(100vh-84px)] items-center bg-porcelain py-10">
+    <div className="sage-dots flex min-h-[calc(100vh-84px)] items-center bg-porcelain py-10">
       <div className="container-shell grid max-w-[1100px] items-stretch gap-6 lg:grid-cols-[0.95fr_1.05fr]">
         {/* Left Auth Form Card */}
         <motion.div
@@ -103,16 +115,23 @@ export default function LoginPage() {
 
           <p className="eyebrow mt-7">WELCOME BACK</p>
           <h1 className="display-title mt-2 text-4xl text-charcoal">
-            Sign <span className="editorial-accent text-emeraldbrand">in.</span>
+            Sign <span className="editorial-italic text-terracotta">in.</span>
           </h1>
           <p className="mt-2 text-xs text-sage">
             Continue to your CaterPro workspace and live events.
           </p>
 
+          {formError && (
+            <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-danger-soft px-4 py-3 text-xs font-medium text-danger">
+              {formError}
+            </div>
+          )}
+
           <form onSubmit={signIn} className="mt-7 space-y-4">
             <div>
-              <label className="label">Email address</label>
+              <label htmlFor="login-email" className="label">Email address</label>
               <input
+                id="login-email"
                 className="field"
                 type="email"
                 required
@@ -123,9 +142,10 @@ export default function LoginPage() {
               />
             </div>
             <div>
-              <label className="label">Password</label>
+              <label htmlFor="login-password" className="label">Password</label>
               <div className="relative">
                 <input
+                  id="login-password"
                   className="field pr-11"
                   type={showPassword ? 'text' : 'password'}
                   required
@@ -144,7 +164,7 @@ export default function LoginPage() {
                 </button>
               </div>
             </div>
-            <button disabled={loading} className="btn-primary mt-1 w-full disabled:opacity-50">
+            <button disabled={loading || googleLoading} className="btn-primary mt-1 w-full disabled:opacity-50">
               {loading ? 'Signing in…' : 'Sign in'} <ArrowRight size={14} />
             </button>
           </form>
@@ -185,8 +205,8 @@ export default function LoginPage() {
               <ShieldCheck size={12} /> Protected Hosting
             </span>
             <h2 className="display-title mt-4 text-4xl text-white">
-              Every plate, schedule & payout —{' '}
-              <span className="editorial-accent text-apricot">synced.</span>
+              Every plate, schedule &amp; payout —{' '}
+              <span className="editorial-italic text-apricot">synced.</span>
             </h2>
             <div className="mt-5 flex flex-wrap gap-4 text-xs font-semibold text-emerald-100/85">
               <span className="inline-flex items-center gap-1.5">

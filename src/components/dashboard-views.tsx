@@ -33,6 +33,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { api, formatBDT, formatDate, statusLabel } from '@/lib/api';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { StatusBadge } from '@/components/ui/status-badge';
 import type { Category, Role } from '@/types';
 
@@ -324,7 +325,7 @@ export function Overview({
                       {formatBDT(item.revenue)}
                     </span>
                     <div
-                      className="w-full max-w-[44px] rounded-t-md bg-gradient-to-t from-cobalt to-indigo-400 transition-all duration-300 group-hover:from-carbon group-hover:to-cobalt"
+                      className="w-full max-w-[44px] rounded-t-md bg-gradient-to-t from-forest to-terracotta transition-all duration-300 group-hover:from-charcoal group-hover:to-forest-soft"
                       style={{ height: `${height}%`, minHeight: '6px' }}
                     />
                     <span className="font-mono text-[10px] font-medium text-subtle">
@@ -336,21 +337,21 @@ export function Overview({
             </div>
           </div>
 
-          <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl bg-carbon p-6 text-white">
-            <div aria-hidden="true" className="swiss-grid-dark absolute inset-0 opacity-40" />
+          <div className="relative flex flex-col justify-between overflow-hidden rounded-2xl bg-forest p-6 text-white">
+            <div aria-hidden="true" className="editorial-grid absolute inset-0 opacity-45" />
             <div className="relative">
-              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-indigo-300">
+              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-apricot">
                 WORKFLOW INTEGRITY
               </p>
               <h3 className="mt-2 font-display text-2xl font-semibold leading-snug text-white">
                 Post-event verified payouts.
               </h3>
-              <p className="mt-2 text-xs leading-5 text-slate-300">
+              <p className="mt-2 text-xs leading-5 text-ivory/75">
                 Advance confirmed events cleanly through Preparation, In Progress, and Completed so settlement unlocks automatically.
               </p>
             </div>
-            <div className="relative mt-5 inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 font-mono text-[10px] font-semibold text-emerald-300">
-              <ShieldCheck size={13} /> SSLCOMMERZ_VERIFIED
+            <div className="relative mt-5 inline-flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2 font-mono text-[10px] font-semibold text-leaf">
+              <ShieldCheck size={13} className="text-apricot" /> SSLCOMMERZ_VERIFIED
             </div>
           </div>
         </div>
@@ -622,6 +623,10 @@ export function CustomerExplore() {
                 <img
                   src={str(item.image)}
                   alt={str(item.name)}
+                  onError={(event) => {
+                    event.currentTarget.src =
+                      'https://images.unsplash.com/photo-1555244162-803834f70033?w=700';
+                  }}
                   className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                 />
                 <span className="absolute left-3 top-3 rounded-md bg-white/95 px-2 py-0.5 text-[10px] font-semibold text-carbon">
@@ -681,6 +686,14 @@ export function BookingsView({
   eventDate: string;
   setEventDate: (v: string) => void;
 }) {
+  const [confirmAction, setConfirmAction] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    path: string;
+    body: unknown;
+  } | null>(null);
+
   const title =
     role === 'customer'
       ? 'My bookings'
@@ -825,14 +838,17 @@ export function BookingsView({
                                 Accept
                               </button>
                               <button
+                                type="button"
                                 disabled={saving}
-                                onClick={() => {
-                                  if (window.confirm('Reject this booking request?')) {
-                                    void onAction(`/bookings/${str(row.id)}/decision`, 'PATCH', {
-                                      decision: 'rejected',
-                                    });
-                                  }
-                                }}
+                                onClick={() =>
+                                  setConfirmAction({
+                                    title: 'Reject booking request?',
+                                    message: 'This request will be marked as rejected and the customer will be notified.',
+                                    confirmLabel: 'Reject request',
+                                    path: `/bookings/${str(row.id)}/decision`,
+                                    body: { decision: 'rejected' },
+                                  })
+                                }
                                 className="rounded-md bg-danger-soft px-2.5 py-1 text-[11px] font-semibold text-danger hover:bg-red-100"
                               >
                                 Reject
@@ -841,12 +857,17 @@ export function BookingsView({
                           )}
                           {role === 'customer' && row.status === 'pending' && (
                             <button
+                              type="button"
                               disabled={saving}
-                              onClick={() => {
-                                if (window.confirm('Cancel this pending request?')) {
-                                  void onAction(`/bookings/${str(row.id)}/cancel`, 'PATCH', {});
-                                }
-                              }}
+                              onClick={() =>
+                                setConfirmAction({
+                                  title: 'Cancel pending request?',
+                                  message: 'Are you sure you want to cancel this pending booking request?',
+                                  confirmLabel: 'Cancel booking',
+                                  path: `/bookings/${str(row.id)}/cancel`,
+                                  body: {},
+                                })
+                              }
                               className="rounded-md bg-danger-soft px-2.5 py-1 text-[11px] font-semibold text-danger hover:bg-red-100"
                             >
                               Cancel
@@ -884,6 +905,20 @@ export function BookingsView({
           }
         />
       )}
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        title={confirmAction?.title || ''}
+        message={confirmAction?.message || ''}
+        confirmLabel={confirmAction?.confirmLabel || 'Confirm'}
+        busy={saving}
+        onCancel={() => setConfirmAction(null)}
+        onConfirm={() => {
+          if (!confirmAction) return;
+          const pending = confirmAction;
+          void onAction(pending.path, 'PATCH', pending.body).then(() => setConfirmAction(null));
+        }}
+      />
     </div>
   );
 }
@@ -1746,6 +1781,16 @@ export function CategoriesView({
     description: string;
     image: string;
   } | null>(null);
+  const [deletingCat, setDeletingCat] = useState<{ id: string; name: string } | null>(null);
+
+  useEffect(() => {
+    if (!editingCat) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !saving) setEditingCat(null);
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [editingCat, saving]);
 
   async function create(e: FormEvent) {
     e.preventDefault();
@@ -1816,6 +1861,10 @@ export function CategoriesView({
                   'https://images.unsplash.com/photo-1547592180-85f173990554?w=700'
                 }
                 alt={cat.name}
+                onError={(event) => {
+                  event.currentTarget.src =
+                    'https://images.unsplash.com/photo-1547592180-85f173990554?w=700';
+                }}
                 className="h-32 w-full object-cover"
               />
               <div className="p-4">
@@ -1849,11 +1898,8 @@ export function CategoriesView({
                     {cat.active === false ? 'Activate' : 'Deactivate'}
                   </button>
                   <button
-                    onClick={() => {
-                      if (window.confirm(`Remove ${cat.name}?`)) {
-                        void onAction(`/categories/${cat.id}`, 'DELETE');
-                      }
-                    }}
+                    type="button"
+                    onClick={() => setDeletingCat({ id: cat.id, name: cat.name })}
                     className="grid h-[34px] w-9 place-items-center rounded-lg border border-borderline text-danger hover:bg-danger-soft"
                     aria-label="Delete category"
                   >
@@ -1869,12 +1915,25 @@ export function CategoriesView({
       )}
 
       {editingCat && (
-        <div className="fixed inset-0 z-[80] grid place-items-center bg-carbon/50 p-4 backdrop-blur-xs">
-          <form onSubmit={saveCategoryEdit} className="panel w-full max-w-md p-6 shadow-elevated">
+        <div
+          className="fixed inset-0 z-[80] grid place-items-center bg-carbon/50 p-4 backdrop-blur-xs"
+          onClick={() => {
+            if (!saving) setEditingCat(null);
+          }}
+        >
+          <form
+            role="dialog"
+            aria-modal="true"
+            aria-label="Edit category"
+            onSubmit={saveCategoryEdit}
+            onClick={(event) => event.stopPropagation()}
+            className="panel w-full max-w-md p-6 shadow-elevated"
+          >
             <div className="flex items-center justify-between border-b border-borderline pb-3">
               <h3 className="font-display text-xl font-semibold text-carbon">Edit category</h3>
               <button
                 type="button"
+                aria-label="Close category editor"
                 onClick={() => setEditingCat(null)}
                 className="grid h-8 w-8 place-items-center rounded-lg border border-borderline"
               >
@@ -1926,6 +1985,19 @@ export function CategoriesView({
           </form>
         </div>
       )}
+      <ConfirmDialog
+        open={Boolean(deletingCat)}
+        title="Delete category?"
+        message={`Remove ${deletingCat?.name || 'this category'}? Categories linked to packages cannot be deleted.`}
+        confirmLabel="Delete category"
+        busy={saving}
+        onCancel={() => setDeletingCat(null)}
+        onConfirm={() => {
+          if (!deletingCat) return;
+          const id = deletingCat.id;
+          void onAction(`/categories/${id}`, 'DELETE').then(() => setDeletingCat(null));
+        }}
+      />
     </div>
   );
 }
@@ -1976,15 +2048,17 @@ export function ProfileView({
               key={field.key}
               className={field.key.toLowerCase().includes('description') ? 'sm:col-span-2' : ''}
             >
-              <label className="label">{field.label}</label>
+              <label htmlFor={`profile-${field.key}`} className="label">{field.label}</label>
               {field.key.toLowerCase().includes('description') ? (
                 <textarea
+                  id={`profile-${field.key}`}
                   className="field min-h-[110px]"
                   value={draft[field.key] || ''}
                   onChange={(e) => setDraft({ ...draft, [field.key]: e.target.value })}
                 />
               ) : (
                 <input
+                  id={`profile-${field.key}`}
                   className="field"
                   value={draft[field.key] || ''}
                   onChange={(e) => setDraft({ ...draft, [field.key]: e.target.value })}
@@ -2032,10 +2106,27 @@ export function PackageEditor({
       ),
     });
 
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape' && !saving) onClose();
+    }
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [onClose, saving]);
+
   return (
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-carbon/55 p-0 backdrop-blur-xs sm:items-center sm:p-5">
+    <div
+      className="fixed inset-0 z-[80] flex items-end justify-center bg-carbon/55 p-0 backdrop-blur-xs sm:items-center sm:p-5"
+      onClick={() => {
+        if (!saving) onClose();
+      }}
+    >
       <form
+        role="dialog"
+        aria-modal="true"
+        aria-label={editing ? 'Edit package' : 'Create new package'}
         onSubmit={onSubmit}
+        onClick={(event) => event.stopPropagation()}
         className="max-h-[94vh] w-full max-w-[840px] overflow-y-auto rounded-t-2xl border border-borderline bg-canvas p-5 shadow-elevated sm:rounded-2xl md:p-7"
       >
         <div className="sticky top-[-20px] z-10 -mx-5 -mt-5 flex items-center justify-between border-b border-borderline bg-white px-5 py-4 md:-mx-7 md:-mt-7 md:px-7">
@@ -2047,6 +2138,7 @@ export function PackageEditor({
           </div>
           <button
             type="button"
+            aria-label="Close package editor"
             onClick={onClose}
             className="grid h-8 w-8 place-items-center rounded-lg border border-borderline bg-white hover:border-slate-400"
           >

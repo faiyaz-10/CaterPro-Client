@@ -17,11 +17,13 @@ import {
   ShieldCheck,
   Users,
   Utensils,
+  UtensilsCrossed,
 } from 'lucide-react';
 import { api, formatBDT } from '@/lib/api';
 import type { CateringPackage } from '@/types';
 
 const COURSE_TABS = ['All', 'Appetizer', 'Main Course', 'Side', 'Dessert', 'Beverage'] as const;
+const FALLBACK_IMAGE = 'https://images.unsplash.com/photo-1555244162-803834f70033?w=1100';
 
 export default function PackageDetailsPage() {
   const params = useParams<{ id: string }>();
@@ -38,17 +40,35 @@ export default function PackageDetailsPage() {
   const [error, setError] = useState('');
   const [activeCourse, setActiveCourse] = useState<string>('All');
   const [previewGuests, setPreviewGuests] = useState<number>(50);
+  const [bannerFailed, setBannerFailed] = useState(false);
+  const [managerImgFailed, setManagerImgFailed] = useState(false);
 
   useEffect(() => {
     if (!params.id) return;
+    let active = true;
+    setLoading(true);
+    setError('');
+    setItem(null);
+    setManager(null);
+    setBannerFailed(false);
+    setManagerImgFailed(false);
     api<{ item: CateringPackage; manager: typeof manager }>(`/packages/${params.id}`)
       .then((res) => {
+        if (!active) return;
         setItem(res.item);
         setManager(res.manager);
         if (res.item?.minGuests) setPreviewGuests(Math.max(res.item.minGuests, 50));
       })
-      .catch((err) => setError(err.message))
-      .finally(() => setLoading(false));
+      .catch((err) => {
+        if (!active) return;
+        setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
   }, [params.id]);
 
   const filteredMenu = useMemo(() => {
@@ -67,12 +87,25 @@ export default function PackageDetailsPage() {
 
   if (error || !item) {
     return (
-      <div className="container-shell py-24 text-center">
-        <h1 className="display-title text-3xl">Package not found</h1>
-        <p className="mt-2 text-sm text-sage">{error}</p>
-        <Link href="/packages" className="btn-primary mt-6">
-          Back to catalogue
-        </Link>
+      <div className="container-shell grid min-h-[68vh] place-items-center py-16 text-center">
+        <div className="panel max-w-md p-9">
+          <span className="mx-auto grid h-12 w-12 place-items-center rounded-full bg-terracotta-soft text-terracotta">
+            <UtensilsCrossed size={22} />
+          </span>
+          <p className="eyebrow mt-5">UNAVAILABLE</p>
+          <h1 className="display-title mt-2 text-3xl text-charcoal">Package not found</h1>
+          <p className="mt-2.5 text-xs leading-6 text-sage">
+            {error || 'This catering package may have been removed or is not currently published.'}
+          </p>
+          <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+            <Link href="/packages" className="btn-primary">
+              Browse packages
+            </Link>
+            <Link href="/" className="btn-secondary">
+              Return home
+            </Link>
+          </div>
+        </div>
       </div>
     );
   }
@@ -98,8 +131,9 @@ export default function PackageDetailsPage() {
           className="relative mt-5 aspect-[2.1] min-h-[260px] overflow-hidden rounded-[30px] border border-wire bg-nocturne shadow-soft"
         >
           <img
-            src={item.image}
+            src={bannerFailed || !item.image ? FALLBACK_IMAGE : item.image}
             alt={item.name}
+            onError={() => setBannerFailed(true)}
             className="h-full w-full object-cover opacity-90"
           />
           <div className="absolute inset-0 bg-gradient-to-t from-nocturne/90 via-nocturne/25 to-transparent" />
@@ -298,10 +332,11 @@ export default function PackageDetailsPage() {
                 <div className="ticket-divider mt-6 pt-5">
                   <p className="eyebrow">PARTNER KITCHEN</p>
                   <div className="mt-3 flex items-center gap-3">
-                    {manager?.businessImage ? (
+                    {manager?.businessImage && !managerImgFailed ? (
                       <img
                         src={manager.businessImage}
                         alt={manager.businessName || manager.name}
+                        onError={() => setManagerImgFailed(true)}
                         className="h-11 w-11 rounded-2xl border border-wire object-cover"
                       />
                     ) : (

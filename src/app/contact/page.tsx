@@ -4,23 +4,48 @@ import Link from 'next/link';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import { motion } from 'motion/react';
-import { ArrowLeft, ArrowRight, Clock3, Mail, MapPin, Phone } from 'lucide-react';
+import { ArrowLeft, ArrowRight, CheckCircle2, Clock3, Mail, MapPin, Phone } from 'lucide-react';
 import { toast } from 'sonner';
 import { api } from '@/lib/api';
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 export default function ContactPage() {
   const [form, setForm] = useState({ name: '', email: '', subject: '', message: '' });
   const [loading, setLoading] = useState(false);
+  const [submittedMessage, setSubmittedMessage] = useState('');
+  const [formError, setFormError] = useState('');
 
   async function submit(e: FormEvent) {
     e.preventDefault();
+    setFormError('');
+    setSubmittedMessage('');
+    if (form.name.trim().length < 2) {
+      setFormError('Please enter your full name (at least 2 characters).');
+      return;
+    }
+    if (!EMAIL_PATTERN.test(form.email.trim())) {
+      setFormError('Please enter a valid email address.');
+      return;
+    }
+    if (form.subject.trim().length < 3) {
+      setFormError('Please enter a subject (at least 3 characters).');
+      return;
+    }
+    if (form.message.trim().length < 10) {
+      setFormError('Please describe your inquiry in at least 10 characters.');
+      return;
+    }
     setLoading(true);
     try {
       const result = await api<{ message: string }>('/contact', { method: 'POST', body: form });
       toast.success(result.message);
+      setSubmittedMessage(result.message);
       setForm({ name: '', email: '', subject: '', message: '' });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Message could not be sent.');
+      const message = error instanceof Error ? error.message : 'Message could not be sent.';
+      setFormError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -45,7 +70,7 @@ export default function ContactPage() {
             <p className="eyebrow">CONCIERGE DESK</p>
             <h1 className="display-title mt-2 text-5xl text-charcoal">
               Let’s talk{' '}
-              <span className="editorial-accent text-emeraldbrand">gatherings.</span>
+              <span className="editorial-italic text-terracotta">gatherings.</span>
             </h1>
             <p className="mt-3 text-sm leading-6 text-sage">
               Need help sizing a guest count, partnering with CaterPro, or checking a booking? Send us a direct note.
@@ -53,9 +78,9 @@ export default function ContactPage() {
 
             <div className="mt-7 space-y-3">
               {[
-                { icon: Mail, label: 'Email', value: 'hello@caterpro.app' },
-                { icon: Phone, label: 'Phone', value: '+880 1700-000000' },
-                { icon: MapPin, label: 'Location', value: 'Chattogram, Bangladesh' },
+                { icon: Mail, label: 'Email', value: 'hello@caterpro.app', href: 'mailto:hello@caterpro.app' },
+                { icon: Phone, label: 'Phone', value: '+880 1700-000000', href: 'tel:+8801700000000' },
+                { icon: MapPin, label: 'Location', value: 'Chattogram, Bangladesh', href: '' },
               ].map((row) => (
                 <div key={row.label} className="panel flex items-center gap-3.5 p-4">
                   <span className="grid h-10 w-10 shrink-0 place-items-center rounded-2xl bg-emeraldbrand-soft text-emeraldbrand">
@@ -65,7 +90,13 @@ export default function ContactPage() {
                     <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-sage">
                       {row.label}
                     </p>
-                    <p className="text-sm font-bold text-charcoal">{row.value}</p>
+                    {row.href ? (
+                      <a href={row.href} className="text-sm font-bold text-charcoal transition hover:text-terracotta">
+                        {row.value}
+                      </a>
+                    ) : (
+                      <p className="text-sm font-bold text-charcoal">{row.value}</p>
+                    )}
                   </div>
                 </div>
               ))}
@@ -86,14 +117,33 @@ export default function ContactPage() {
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.35, delay: 0.06 }}
             onSubmit={submit}
+            noValidate
             className="panel p-6 sm:p-9"
           >
             <p className="eyebrow">SEND A NOTE</p>
             <h2 className="display-title mt-1 text-3xl text-charcoal">How can we help?</h2>
+            {submittedMessage && (
+              <div
+                role="status"
+                className="mt-5 flex items-start gap-2.5 rounded-2xl border border-sagebg-border bg-sagebg p-4 text-xs font-medium text-forest"
+              >
+                <CheckCircle2 size={16} className="mt-0.5 shrink-0" />
+                <span>{submittedMessage}</span>
+              </div>
+            )}
+            {formError && (
+              <div
+                role="alert"
+                className="mt-5 rounded-2xl border border-red-200 bg-danger-soft p-4 text-xs font-medium text-danger"
+              >
+                {formError}
+              </div>
+            )}
             <div className="mt-6 grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="label">Full name</label>
+                <label htmlFor="contact-name" className="label">Full name</label>
                 <input
+                  id="contact-name"
                   className="field"
                   required
                   minLength={2}
@@ -103,8 +153,9 @@ export default function ContactPage() {
                 />
               </div>
               <div>
-                <label className="label">Email address</label>
+                <label htmlFor="contact-email" className="label">Email address</label>
                 <input
+                  id="contact-email"
                   className="field"
                   type="email"
                   required
@@ -114,8 +165,9 @@ export default function ContactPage() {
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="label">Subject</label>
+                <label htmlFor="contact-subject" className="label">Subject</label>
                 <input
+                  id="contact-subject"
                   className="field"
                   required
                   minLength={3}
@@ -125,8 +177,9 @@ export default function ContactPage() {
                 />
               </div>
               <div className="sm:col-span-2">
-                <label className="label">Message</label>
+                <label htmlFor="contact-message" className="label">Message</label>
                 <textarea
+                  id="contact-message"
                   className="field min-h-[150px] resize-y"
                   required
                   minLength={10}

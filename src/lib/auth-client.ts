@@ -1,12 +1,16 @@
 import { createAuthClient } from 'better-auth/react';
 import { jwtClient } from 'better-auth/client/plugins';
 
-const configuredApiUrl = process.env.NEXT_PUBLIC_API_URL?.trim();
-const apiOrigin = configuredApiUrl
-  ? configuredApiUrl.replace(/\/+$/, '').replace(/\/api$/i, '')
-  : process.env.NODE_ENV === 'production'
-    ? ''
-    : 'http://localhost:5000';
+function normalizeAuthOrigin(value: string | undefined): string {
+  const configured = value?.trim();
+  if (!configured) {
+    return process.env.NODE_ENV === 'production' ? '' : 'http://localhost:5000';
+  }
+  const withProtocol = /^https?:\/\//i.test(configured) ? configured : `https://${configured}`;
+  return withProtocol.replace(/\/+$/, '').replace(/\/api$/i, '');
+}
+
+const apiOrigin = normalizeAuthOrigin(process.env.NEXT_PUBLIC_API_URL);
 export const authClient = createAuthClient({
   baseURL: apiOrigin,
   plugins: [jwtClient()],

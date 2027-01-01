@@ -31,26 +31,48 @@ export default function RegisterPage() {
   const [show, setShow] = useState(false);
   const [loading, setLoading] = useState(false);
   const [googleLoading, setGoogleLoading] = useState(false);
+  const [formError, setFormError] = useState('');
 
   useEffect(() => {
     if (!isPending && session?.user) {
-      router.replace(`/dashboard/${(session.user as unknown as User).role || 'customer'}`);
+      const role = (session.user as unknown as User).role;
+      const safeRole = ['customer', 'manager', 'admin'].includes(role) ? role : 'customer';
+      router.replace(`/dashboard/${safeRole}`);
     }
   }, [isPending, session, router]);
 
   async function register(e: FormEvent) {
     e.preventDefault();
-    if (password.length < 8) return toast.error('Use at least 8 characters for your password.');
-    if (password !== confirm) return toast.error('Your passwords do not match.');
+    setFormError('');
+    if (name.trim().length < 2) {
+      const message = 'Please enter your full name (at least 2 characters).';
+      setFormError(message);
+      toast.error(message);
+      return;
+    }
+    if (password.length < 8) {
+      const message = 'Use at least 8 characters for your password.';
+      setFormError(message);
+      toast.error(message);
+      return;
+    }
+    if (password !== confirm) {
+      const message = 'Your passwords do not match.';
+      setFormError(message);
+      toast.error(message);
+      return;
+    }
     setLoading(true);
     try {
-      const result = await authClient.signUp.email({ name, email, password });
+      const result = await authClient.signUp.email({ name: name.trim(), email: email.trim(), password });
       if (result.error) throw new Error(result.error.message || 'Could not create your account.');
       toast.success('Your customer account is ready. Welcome to CaterPro.');
       router.push('/dashboard/customer');
       router.refresh();
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Registration failed.');
+      const message = error instanceof Error ? error.message : 'Registration failed.';
+      setFormError(message);
+      toast.error(message);
     } finally {
       setLoading(false);
     }
@@ -58,6 +80,7 @@ export default function RegisterPage() {
 
   async function google() {
     if (googleLoading) return;
+    setFormError('');
     setGoogleLoading(true);
     try {
       const origin = window.location.origin;
@@ -68,13 +91,15 @@ export default function RegisterPage() {
       });
       if (result.error) throw new Error(result.error.message || 'Google sign-up is unavailable.');
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Google sign-up is unavailable.');
+      const message = error instanceof Error ? error.message : 'Google sign-up is unavailable.';
+      setFormError(message);
+      toast.error(message);
       setGoogleLoading(false);
     }
   }
 
   return (
-    <div className="porcelain-dots flex min-h-[calc(100vh-84px)] items-center bg-porcelain py-10">
+    <div className="sage-dots flex min-h-[calc(100vh-84px)] items-center bg-porcelain py-10">
       <div className="container-shell grid max-w-[1100px] items-stretch gap-6 lg:grid-cols-[0.95fr_1.05fr]">
         <motion.div
           initial={{ opacity: 0, y: 14 }}
@@ -91,16 +116,23 @@ export default function RegisterPage() {
 
           <p className="eyebrow mt-6">CREATE ACCOUNT</p>
           <h1 className="display-title mt-2 text-4xl text-charcoal">
-            Join <span className="editorial-accent text-emeraldbrand">CaterPro.</span>
+            Join <span className="editorial-italic text-terracotta">CaterPro.</span>
           </h1>
           <p className="mt-2 text-xs text-sage">
             Start booking verified menus in under a minute.
           </p>
 
+          {formError && (
+            <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-danger-soft px-4 py-3 text-xs font-medium text-danger">
+              {formError}
+            </div>
+          )}
+
           <form onSubmit={register} className="mt-6 space-y-3.5">
             <div>
-              <label className="label">Full name</label>
+              <label htmlFor="register-name" className="label">Full name</label>
               <input
+                id="register-name"
                 className="field"
                 required
                 minLength={2}
@@ -112,8 +144,9 @@ export default function RegisterPage() {
               />
             </div>
             <div>
-              <label className="label">Email address</label>
+              <label htmlFor="register-email" className="label">Email address</label>
               <input
+                id="register-email"
                 className="field"
                 type="email"
                 required
@@ -125,9 +158,10 @@ export default function RegisterPage() {
             </div>
             <div className="grid gap-3.5 sm:grid-cols-2">
               <div>
-                <label className="label">Password</label>
+                <label htmlFor="register-password" className="label">Password</label>
                 <div className="relative">
                   <input
+                    id="register-password"
                     className="field pr-10"
                     type={show ? 'text' : 'password'}
                     minLength={8}
@@ -148,10 +182,11 @@ export default function RegisterPage() {
                 </div>
               </div>
               <div>
-                <label className="label">Confirm</label>
+                <label htmlFor="register-confirm" className="label">Confirm</label>
                 <input
+                  id="register-confirm"
                   className="field"
-                  type="password"
+                  type={show ? 'text' : 'password'}
                   required
                   value={confirm}
                   onChange={(e) => setConfirm(e.target.value)}
@@ -160,7 +195,7 @@ export default function RegisterPage() {
                 />
               </div>
             </div>
-            <button disabled={loading} className="btn-primary mt-1 w-full disabled:opacity-50">
+            <button disabled={loading || googleLoading} className="btn-primary mt-1 w-full disabled:opacity-50">
               {loading ? 'Creating account…' : 'Create customer account'}
               <ArrowRight size={14} />
             </button>
@@ -205,7 +240,7 @@ export default function RegisterPage() {
             </span>
             <h2 className="display-title mt-4 text-4xl text-white">
               Plan unforgettable gatherings with{' '}
-              <span className="editorial-accent text-apricot">confidence.</span>
+              <span className="editorial-italic text-apricot">confidence.</span>
             </h2>
             <div className="mt-5 space-y-2.5 text-xs font-semibold text-emerald-50">
               <span className="flex items-center gap-2">

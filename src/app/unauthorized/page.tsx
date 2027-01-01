@@ -13,9 +13,14 @@ export default function UnauthorizedPage() {
         <p className="mt-2.5 text-xs leading-6 text-sage">
           Your account role does not have permission to open this workspace.
         </p>
-        <Link href="/" className="btn-primary mt-6">
-          <ArrowLeft size={14} /> Return home
-        </Link>
+        <div className="mt-6 flex flex-wrap justify-center gap-2.5">
+          <Link href="/" className="btn-primary">
+            <ArrowLeft size={14} /> Return home
+          </Link>
+          <Link href="/packages" className="btn-secondary">
+            Browse services
+          </Link>
+        </div>
       </div>
     </div>
   );

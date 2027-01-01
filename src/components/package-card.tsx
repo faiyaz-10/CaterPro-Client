@@ -1,12 +1,20 @@
 'use client';
 
 import Link from 'next/link';
+import { useEffect, useState } from 'react';
 import { ArrowUpRight, Users, Utensils } from 'lucide-react';
 import type { CateringPackage } from '@/types';
 import { formatBDT } from '@/lib/api';
 
+const FALLBACK_PACKAGE_IMAGE = 'https://images.unsplash.com/photo-1555244162-803834f70033?w=900';
+
 export function PackageCard({ item, index = 0 }: { item: CateringPackage; index?: number }) {
   const dishCount = Array.isArray(item.menuItems) ? item.menuItems.length : 0;
+  const [imgSrc, setImgSrc] = useState(item.image || FALLBACK_PACKAGE_IMAGE);
+
+  useEffect(() => {
+    setImgSrc(item.image || FALLBACK_PACKAGE_IMAGE);
+  }, [item.image]);
 
   return (
     <article className="group flex h-full flex-col overflow-hidden rounded-2xl border border-neutralwarm bg-white shadow-card transition-all duration-300 hover:-translate-y-1 hover:border-forest/35 hover:shadow-soft">
@@ -15,8 +23,11 @@ export function PackageCard({ item, index = 0 }: { item: CateringPackage; index?
         className="relative block aspect-[1.46] overflow-hidden bg-linen"
       >
         <img
-          src={item.image}
+          src={imgSrc}
           alt={item.name}
+          onError={() => {
+            if (imgSrc !== FALLBACK_PACKAGE_IMAGE) setImgSrc(FALLBACK_PACKAGE_IMAGE);
+          }}
           className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-105"
           loading={index > 2 ? 'lazy' : 'eager'}
         />

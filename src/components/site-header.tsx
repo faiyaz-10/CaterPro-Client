@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { authClient } from '@/lib/auth-client';
 import { toast } from 'sonner';
-import type { User } from '@/types';
+import type { Role, User } from '@/types';
 import { BrandLogo } from '@/components/ui/brand-logo';
 
 const links = [
@@ -25,16 +25,28 @@ const links = [
   { href: '/contact', label: 'Contact' },
 ];
 
+const VALID_ROLES: Role[] = ['customer', 'manager', 'admin'];
+
+function getSafeRole(value: string | undefined): Role {
+  return value && VALID_ROLES.includes(value as Role) ? (value as Role) : 'customer';
+}
+
 export function SiteHeader() {
   const [open, setOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const [avatarFailed, setAvatarFailed] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
   const router = useRouter();
   const pathname = usePathname();
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
   const user = session?.user as unknown as User | undefined;
-  const dashboardHref = user ? `/dashboard/${user.role || 'customer'}` : '/login';
+  const userRole = getSafeRole(user?.role);
+  const dashboardHref = user ? `/dashboard/${userRole}` : '/login';
+
+  useEffect(() => {
+    setAvatarFailed(false);
+  }, [user?.image]);
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 10);
@@ -49,8 +61,18 @@ export function SiteHeader() {
         setProfileOpen(false);
       }
     }
+    function handleEscape(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setProfileOpen(false);
+        setOpen(false);
+      }
+    }
     document.addEventListener('mousedown', handleOutside);
-    return () => document.removeEventListener('mousedown', handleOutside);
+    document.addEventListener('keydown', handleEscape);
+    return () => {
+      document.removeEventListener('mousedown', handleOutside);
+      document.removeEventListener('keydown', handleEscape);
+    };
   }, []);
 
   useEffect(() => {
@@ -92,6 +114,7 @@ export function SiteHeader() {
               <Link
                 key={link.href}
                 href={link.href}
+                aria-current={active ? 'page' : undefined}
                 className={`relative px-4 py-6 text-[13px] font-semibold transition-colors ${
                   active ? 'text-forest' : 'text-slatecopy hover:text-charcoal'
                 }`}
@@ -110,7 +133,12 @@ export function SiteHeader() {
         </nav>
 
         <div className="hidden items-center gap-2.5 lg:flex">
-          {user ? (
+          {isPending ? (
+            <div
+              aria-hidden="true"
+              className="h-10 w-36 animate-pulse rounded-full border border-neutralwarm bg-linen"
+            />
+          ) : user ? (
             <div className="relative" ref={dropdownRef}>
               <button
                 type="button"
@@ -119,10 +147,11 @@ export function SiteHeader() {
                 onClick={() => setProfileOpen((prev) => !prev)}
                 className="flex h-10 items-center gap-2.5 rounded-full border border-neutralwarm bg-white py-1 pl-1 pr-3.5 text-left transition hover:border-forest/40"
               >
-                {user.image ? (
+                {user.image && !avatarFailed ? (
                   <img
                     src={user.image}
                     alt={user.name || 'Account avatar'}
+                    onError={() => setAvatarFailed(true)}
                     className="h-8 w-8 rounded-full object-cover"
                   />
                 ) : (
@@ -135,7 +164,7 @@ export function SiteHeader() {
                     {user.name}
                   </span>
                   <span className="block text-[9.5px] font-bold uppercase tracking-wider text-terracotta">
-                    {user.role || 'customer'}
+                    {userRole}
                   </span>
                 </div>
                 <ChevronDown
@@ -231,6 +260,7 @@ export function SiteHeader() {
                   <Link
                     key={link.href}
                     href={link.href}
+                    aria-current={active ? 'page' : undefined}
                     onClick={() => setOpen(false)}
                     className={`flex items-center justify-between rounded-xl px-4 py-3 text-sm font-semibold transition ${
                       active ? 'bg-forest text-ivory' : 'text-charcoal hover:bg-ivory'
@@ -242,14 +272,46 @@ export function SiteHeader() {
                 );
               })}
               <div className="my-2 border-t border-neutralwarm" />
-              {user ? (
+              {isPending ? (
+                <div
+                  aria-hidden="true"
+                  className="h-12 animate-pulse rounded-xl border border-neutralwarm bg-linen"
+                />
+              ) : user ? (
                 <>
+                  <div className="mb-1 flex items-center gap-3 rounded-xl bg-ivory px-3.5 py-2.5">
+                    {user.image && !avatarFailed ? (
+                      <img
+                        src={user.image}
+                        alt={user.name || 'Account avatar'}
+                        onError={() => setAvatarFailed(true)}
+                        className="h-9 w-9 rounded-full object-cover"
+                      />
+                    ) : (
+                      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-forest text-xs font-bold text-ivory">
+                        {user.name?.slice(0, 1).toUpperCase() || 'C'}
+                      </span>
+                    )}
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-bold text-charcoal">{user.name}</p>
+                      <p className="truncate text-[10.5px] font-semibold uppercase tracking-wider text-terracotta">
+                        {userRole}
+                      </p>
+                    </div>
+                  </div>
                   <Link
                     href={dashboardHref}
                     onClick={() => setOpen(false)}
                     className="flex items-center gap-2.5 rounded-xl bg-sagebg px-4 py-3 text-sm font-bold text-forest"
                   >
                     <LayoutDashboard size={15} /> Open Dashboard
+                  </Link>
+                  <Link
+                    href={`${dashboardHref}/profile`}
+                    onClick={() => setOpen(false)}
+                    className="flex items-center gap-2.5 rounded-xl px-4 py-3 text-sm font-semibold text-charcoal hover:bg-ivory"
+                  >
+                    <Settings size={15} className="text-mutedcopy" /> Profile settings
                   </Link>
                   <button
                     type="button"
